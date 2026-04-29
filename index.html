@@ -1,0 +1,75 @@
+<script>
+(function () {
+
+    const state = { dom: 0, net: 0, msg: 0, score: 0 };
+
+    const box = document.createElement("div");
+    document.body.appendChild(box);
+
+    const style = document.createElement("style");
+    style.textContent = `
+        body{font-family:Arial;background:#0b1220;color:#e2e8f0;padding:20px}
+        .c{background:#111c33;border:1px solid #334155;padding:10px;margin:5px;border-radius:8px}
+        .h{color:#38bdf8;font-weight:bold}
+        .b{color:#22c55e}
+        .w{color:#f59e0b}
+        .r{color:#ef4444}
+    `;
+    document.head.appendChild(style);
+
+    function add(t,v,c){
+        const d=document.createElement("div");
+        d.className="c";
+        d.innerHTML=`<div class="h">${t}</div><div class="${c||''}">${v}</div>`;
+        box.appendChild(d);
+    }
+
+    function score(n){ state.score += n; }
+
+    add("Origin", location.origin);
+    add("URL", location.href);
+
+    add("Secure Context", isSecureContext ? "YES" : "NO", isSecureContext ? "b":"r");
+
+    add("CSP", document.querySelector("meta[http-equiv='Content-Security-Policy']") ? "Present" : "Missing");
+
+    add("Trusted Types", window.trustedTypes ? "Enabled" : "Disabled");
+
+    const origInner = Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML");
+
+    Object.defineProperty(Element.prototype,"innerHTML",{
+        set(v){
+            state.dom++;
+            score(2);
+            return origInner.set.call(this,v);
+        },
+        get: origInner.get
+    });
+
+    const origWrite = document.write;
+    document.write = function(v){
+        state.dom++;
+        score(2);
+        return origWrite.apply(this,arguments);
+    };
+
+    const f = window.fetch;
+    window.fetch = function(){
+        state.net++;
+        score(1);
+        return f.apply(this,arguments);
+    };
+
+    window.addEventListener("message",()=>{
+        state.msg++;
+        score(1);
+    });
+
+    add("DOM Sinks Triggered", state.dom);
+    add("Network Calls", state.net);
+    add("PostMessage Events", state.msg);
+
+    add("Impact Score", state.score, state.score>3?"r":state.score>1?"w":"b");
+
+})();
+</script>
